@@ -1,0 +1,13 @@
+# Chrome login session
+.chrome_af3_profile/
+
+# Generated JSON files (users create these themselves)
+af3_json_inputs/
+
+# Debug screenshots
+*.png
+
+# Example data files
+*.csv
+*.fasta
+*.cif
