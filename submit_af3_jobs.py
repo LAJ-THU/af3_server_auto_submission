@@ -105,29 +105,48 @@ def _dismiss_notices(page) -> None:
     time.sleep(0.5)
 
 
+def _close_dialog_if_open(page) -> None:
+    """Close any open dialog by clicking Cancel."""
+    try:
+        cancel_btn = page.locator("mat-dialog-container button:has-text('Cancel')").first
+        if cancel_btn.is_visible(timeout=1_000):
+            cancel_btn.click()
+            time.sleep(0.5)
+    except:
+        pass
+
+
 def _submit_one(page, json_path: str) -> None:
     """Upload one JSON file and click 'Submit job as draft'."""
+    # 1. Go to AlphaFold Server
     page.goto(AF3_URL, wait_until="domcontentloaded", timeout=30_000)
     page.bring_to_front()
     time.sleep(1)
-
+    
     _dismiss_notices(page)
+    _close_dialog_if_open(page)  # Close any stuck dialog from previous attempt
 
-    # Open the "Upload JSON file" dialog
+    # 2. Click "Upload JSON" button to open dialog
+    # The button has class "upload-json-button" and text contains "Upload JSON"
     upload_btn = page.locator("button.upload-json-button").first
     upload_btn.wait_for(state="visible", timeout=10_000)
-    upload_btn.click(force=True)
+    upload_btn.click()
     time.sleep(1)
 
-    # Set the file directly on the hidden <input type="file"> inside the dialog
-    page.locator("input[type=file]").set_input_files(os.path.abspath(json_path))
+    # 3. Set the file on the hidden file input inside the dialog
+    # The file input is inside mat-dialog-container and accepts application/JSON
+    file_input = page.locator("mat-dialog-container input[type=file]").first
+    file_input.set_input_files(os.path.abspath(json_path))
     time.sleep(2)
 
-    # Submit
-    submit_btn = page.locator(
-        "mat-dialog-container button:has-text('Submit job as draft')"
-    ).first
+    # 4. Click the submit button
+    # After file upload, the button text becomes "Submit job as draft"
+    submit_btn = page.locator("mat-dialog-container button.confirm").first
     submit_btn.wait_for(state="visible", timeout=10_000)
+    
+    if submit_btn.is_disabled():
+        raise RuntimeError("Submit button is disabled - file upload may have failed")
+    
     submit_btn.click()
     time.sleep(3)
 
@@ -157,12 +176,7 @@ def submit_all(json_dir: str, cdp_port: int) -> None:
                 print(f"  ✗ failed: {e}")
                 failed.append(fname)
                 # Try to close an open dialog before moving on
-                try:
-                    page.locator(
-                        "mat-dialog-container button:has-text('Cancel')"
-                    ).first.click(timeout=2_000)
-                except Exception:
-                    pass
+                _close_dialog_if_open(page)
                 time.sleep(1)
 
             if i < len(json_files):
